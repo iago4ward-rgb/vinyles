@@ -95,7 +95,7 @@
   .infos { margin:4px 0 0; padding:0; list-style:none; font-size:.82rem; color:var(--discret); display:grid; gap:2px; }
   .infos b { color:var(--texte); font-weight:600; }
   .btns { margin-top:auto; padding-top:8px; display:flex; gap:6px; flex-wrap:wrap; }
-  .mur { display:grid; grid-template-columns:repeat(auto-fill,minmax(var(--mur-taille,170px),1fr)); gap:8px; }
+  .mur { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(var(--mur-taille,170px),46%),1fr)); gap:8px; }
   .mur img,.mur .sans-pochette { width:100%; aspect-ratio:1/1; object-fit:cover; border-radius:8px; cursor:pointer; display:flex; }
   .mur .sans-pochette { font-size:2rem; align-items:center; justify-content:center; }
   table.tableau { width:100%; border-collapse:collapse; font-size:.85rem; }
@@ -131,6 +131,25 @@
   #toast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:var(--texte); color:var(--bg); padding:10px 18px; border-radius:10px; font-size:.9rem; z-index:100; max-width:90vw; box-shadow:0 6px 24px rgba(0,0,0,.3); }
   footer { text-align:center; color:var(--discret); font-size:.8rem; padding:0 20px 24px; }
 
+  .mur-item { cursor:pointer; }
+  .mur-item.sel img, .mur-item.sel .sans-pochette { outline:3px solid var(--accent); outline-offset:-3px; }
+  .fiche { grid-column:1/-1; background:var(--bg); border:1px solid var(--bordure); border-radius:12px; padding:12px; display:flex; flex-direction:column; align-items:center; gap:10px; scroll-margin-top:80px; }
+  .fiche .fiche-img { width:100%; max-width:460px; aspect-ratio:1/1; object-fit:cover; border-radius:10px; cursor:pointer; box-shadow:var(--ombre); }
+  .fiche .sans-pochette.fiche-img { font-size:5rem; }
+  .fiche-infos { width:100%; max-width:460px; text-align:center; }
+  .fiche-artiste { color:var(--accent); font-weight:700; margin:0; }
+  .fiche-titre { margin:2px 0; font-size:1.25rem; font-weight:700; }
+  .fiche-annee { margin:0; color:var(--discret); }
+  details.tracklist { width:100%; max-width:460px; border-top:1px dashed var(--bordure); padding-top:8px; }
+  details.tracklist > summary { cursor:pointer; font-weight:600; }
+  .tl-corps { margin-top:8px; font-size:.88rem; color:var(--discret); }
+  .tl-ligne { display:flex; gap:10px; padding:4px 0; border-bottom:1px solid var(--bordure); color:var(--texte); }
+  .tl-n { flex:0 0 2.6em; color:var(--discret); }
+  .tl-t { flex:1; min-width:0; }
+  .tl-d { color:var(--discret); }
+  .tl-src { margin-top:6px; font-size:.75rem; }
+  .filtres-toggle, .actions-mobile { display:none; }
+
   /* ---------- Téléphone ---------- */
   @media (max-width:700px) {
     header { padding:8px 12px; gap:6px; position:sticky; top:0; z-index:20; }
@@ -147,6 +166,18 @@
     #bandeau button { width:100%; }
     .tableau-scroll, .vue-tableau { overflow-x:auto; -webkit-overflow-scrolling:touch; }
     dialog, .dialogue { max-width:96vw; }
+    section { padding:12px; }
+    section h2 { font-size:1.05rem; }
+    .barre { margin-bottom:8px; gap:8px; flex-wrap:nowrap; }
+    .barre .actions-bureau { display:none; }
+    .filtres-toggle { display:inline-block; padding:4px 10px; font-size:.8rem; min-height:34px; white-space:nowrap; }
+    .filtres { display:none; }
+    .filtres.ouvert { display:block; }
+    .actions-mobile { display:flex; margin:0 0 10px; }
+    .onglets { flex-wrap:nowrap; gap:5px; margin-bottom:8px; }
+    .onglets button { min-height:32px; padding:3px 10px; font-size:.78rem; }
+    .fiche { scroll-margin-top:190px; }
+    .groupe h3 { margin:8px 0 8px; }
   }
 </style>
 </head>
@@ -241,16 +272,18 @@
   <section aria-labelledby="titre-collection">
     <div class="barre">
       <h2 id="titre-collection">Ma collection</h2>
-      <div class="actions" style="margin:0">
+      <div class="actions actions-bureau" style="margin:0">
         <button id="btn-completer" type="button">✨ Compléter automatiquement</button>
         <button id="btn-export" type="button" class="primaire">Exporter en Excel (.xlsx)</button>
       </div>
+      <button id="btn-filtres" type="button" class="filtres-toggle" aria-expanded="false" aria-controls="filtres">🔍 Options ▾</button>
     </div>
     <div class="onglets" id="onglets">
       <button type="button" data-onglet="tous">Tous</button>
       <button type="button" data-onglet="possede" class="actif">Possédés</button>
       <button type="button" data-onglet="souhaite">Souhaités</button>
     </div>
+    <div class="filtres" id="filtres">
     <div class="outils">
       <label class="recherche">Recherche
         <input id="recherche" type="search" placeholder="🔍 artiste, titre, label, genre, année, emplacement…">
@@ -293,7 +326,12 @@
         <input type="range" id="taille" min="60" max="320" step="10" value="170">
       </label>
     </div>
+    <div class="actions actions-mobile">
+      <button id="btn-completer-m" type="button">✨ Compléter automatiquement</button>
+      <button id="btn-export-m" type="button" class="primaire">Exporter en Excel (.xlsx)</button>
+    </div>
     <div id="compteur" class="compteur"></div>
+    </div>
     <div id="liste"></div>
   </section>
 </main>
@@ -809,7 +847,7 @@ async function cherchDiscogs(a, t, o) {
     const i = ti.indexOf(" - "); if (i > 0) { ar = ti.slice(0, i); ti = ti.slice(i + 3); }
     ar = ar.replace(/\s\(\d+\)$/, "");
     const f = formatDiscogs((r.formats || [])[0]);
-    return { source: "discogs", artiste: ar, titre: ti, annee: r.year ? String(r.year) : "", label: (r.label || [])[0] || "",
+    return { source: "discogs", rid: r.id, artiste: ar, titre: ti, annee: r.year ? String(r.year) : "", label: (r.label || [])[0] || "",
       format: f.format, edition: f.edition, catalogue: r.catno || "", pays: paysFR(r.country),
       genre: genreFR((r.genre || [])[0]), style: (r.style || [])[0] || "",
       covers: [r.cover_image, r.thumb].filter(u => u && !/spacer\.gif/.test(u)), lien: r.uri ? "https://www.discogs.com" + r.uri : "" };
@@ -825,7 +863,7 @@ async function cherchMB(a, t, o) {
     const li = (r["label-info"] || [])[0] || {}, mf = ((r.media || [])[0] || {}).format || "", rg = r["release-group"] || {};
     let format = /^7/.test(mf) ? 'Single 7"' : /^10/.test(mf) ? '10"' : 'LP 12"';
     if ((r.media || []).length > 1) format = 'Double LP 12"';
-    return { source: "musicbrainz", artiste: ((r["artist-credit"] || [])[0] || {}).name || "", titre: r.title || "",
+    return { source: "musicbrainz", rid: r.id, artiste: ((r["artist-credit"] || [])[0] || {}).name || "", titre: r.title || "",
       annee: (r.date || "").slice(0, 4), label: (li.label || {}).name || "", format, edition: "",
       catalogue: li["catalog-number"] || "", pays: paysFR(r.country), genre: "", style: "",
       covers: ["https://coverartarchive.org/release/" + r.id + "/front-500", rg.id ? "https://coverartarchive.org/release-group/" + rg.id + "/front-500" : ""].filter(Boolean),
@@ -834,7 +872,7 @@ async function cherchMB(a, t, o) {
 }
 async function cherchDeezer(a, t, o) {
   const albumVersCand = (d, x) => { const g = ((x.genres || {}).data || [])[0];
-    return { source: "deezer", artiste: (d.artist || {}).name || "", titre: d.title || "", annee: (x.release_date || "").slice(0, 4),
+    return { source: "deezer", rid: d.id, artiste: (d.artist || {}).name || "", titre: d.title || "", annee: (x.release_date || "").slice(0, 4),
       label: x.label || "", format: "", edition: "", catalogue: "", pays: "", genre: genreFR(g && g.name), style: "",
       covers: [d.cover_xl, d.cover_big, d.cover_medium].filter(Boolean), lien: d.link || "" }; };
   if (o && o.code) {
@@ -852,7 +890,7 @@ async function cherchDeezer(a, t, o) {
 async function cherchItunes(a, t, o) {
   if (o && o.code) return [];
   const j = await jsonp("https://itunes.apple.com/search?media=music&entity=album&limit=10&country=" + encodeURIComponent(reglages.pays || "fr") + "&term=" + encodeURIComponent((a + " " + t).trim()));
-  return (j.results || []).map(r => ({ source: "itunes", artiste: r.artistName || "", titre: (r.collectionName || "").replace(/\s-\s(Single|EP)$/i, ""),
+  return (j.results || []).map(r => ({ source: "itunes", rid: r.collectionId, artiste: r.artistName || "", titre: (r.collectionName || "").replace(/\s-\s(Single|EP)$/i, ""),
     annee: (r.releaseDate || "").slice(0, 4), label: ((r.copyright || "").match(/[℗©]\s*\d{4}\s+(.+)/) || [])[1] || "",
     format: "", edition: "", catalogue: "", pays: "", genre: genreFR(r.primaryGenreName), style: "",
     covers: r.artworkUrl100 ? [r.artworkUrl100.replace(/\d+x\d+bb/, "600x600bb")] : [], lien: r.collectionViewUrl || "" }));
@@ -1045,11 +1083,14 @@ form.addEventListener("submit", e => {
   const msg = editId ? "Modification enregistrée." : "✔ « " + o.titre + " » ajouté.";
   reinitForm(); changed(); rendre(); toast(msg);
 });
+function remplirFormulaire(v) {
+  form.reset(); ecrireForm(v); editId = v.id; coverRef = v.pochette; coversAlt = v.pochette ? [v.pochette] : []; coversMortes = new Set(); renderCover();
+  $("titre-form").textContent = "Modifier : " + v.titre; $("btn-valider").textContent = "Enregistrer les modifications"; $("btn-annuler-edit").hidden = false;
+  $("resultats").hidden = true;
+}
 function modifier(id) {
   const v = vinyles.find(x => x.id === id); if (!v) return;
-  form.reset(); ecrireForm(v); editId = id; coverRef = v.pochette; coversAlt = v.pochette ? [v.pochette] : []; coversMortes = new Set(); renderCover();
-  $("titre-form").textContent = "Modifier : " + v.titre; $("btn-valider").textContent = "Enregistrer les modifications"; $("btn-annuler-edit").hidden = false;
-  $("resultats").hidden = true; ouvrirAjout(); window.scrollTo({ top: 0, behavior: "smooth" });
+  remplirFormulaire(v); ouvrirAjout(); window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 /* =====================================================================
@@ -1103,13 +1144,13 @@ function carte(v) {
   ligneInfo(ul, "Catégorie", v.categorie); ligneInfo(ul, "Édition", v.edition); ligneInfo(ul, "N° catalogue", v.catalogue); ligneInfo(ul, "Pays", v.pays); ligneInfo(ul, "Emplacement", v.emplacement);
   co.append(t, a, ul, boutons(v)); c.appendChild(co); return c;
 }
-function rendre() {
+function rendreBase() {
   majCategories();
   const liste = filtrer(); trier(liste, $("tri").value);
   const zone = $("liste"), vue = $("vue").value; zone.textContent = "";
   $("lab-taille").hidden = vue !== "mur";
   const nP = vinyles.filter(v => v.statut === "possede").length, nS = vinyles.length - nP;
-  $("onglets").querySelectorAll("button").forEach(b => { b.classList.toggle("actif", b.dataset.onglet === onglet);
+  $("onglets").querySelectorAll("button[data-onglet]").forEach(b => { b.classList.toggle("actif", b.dataset.onglet === onglet);
     b.textContent = { tous: "Tous (" + vinyles.length + ")", possede: "Possédés (" + nP + ")", souhaite: "Souhaités (" + nS + ")" }[b.dataset.onglet]; });
   $("compteur").textContent = norm($("recherche").value).trim() ? liste.length + " résultat(s) sur " + vinyles.length : liste.length + " vinyle(s) affiché(s)";
   if (!liste.length) { zone.innerHTML = '<div class="vide">' + (vinyles.length ? "Aucun vinyle ne correspond." : "Votre collection est vide : ajoutez un vinyle ci-dessus ou importez votre ancien Excel.") + "</div>"; return; }
@@ -1119,7 +1160,12 @@ function rendre() {
     if (vue === "cartes") { const w = document.createElement("div"); w.className = "cartes"; items.forEach(v => w.appendChild(carte(v))); g.appendChild(w); }
     else if (vue === "mur") {
       const w = document.createElement("div"); w.className = "mur";
-      items.forEach(v => { const el = v.pochette ? imgRef(v.pochette, "", v.artiste + " — " + v.titre, "sans-pochette") : placeholder("sans-pochette"); el.title = v.artiste + " — " + v.titre + (v.annee ? " (" + v.annee + ")" : ""); el.onclick = () => modifier(v.id); w.appendChild(el); });
+      items.forEach(v => {
+        const el = v.pochette ? imgRef(v.pochette, "", v.artiste + " — " + v.titre, "sans-pochette") : placeholder("sans-pochette");
+        const wi = document.createElement("div"); wi.className = "mur-item"; wi.dataset.id = v.id;
+        wi.title = v.artiste + " — " + v.titre + (v.annee ? " (" + v.annee + ")" : "");
+        wi.onclick = () => basculerFiche(v); wi.appendChild(el); w.appendChild(wi);
+      });
       g.appendChild(w);
     } else {
       const tb = document.createElement("table"); tb.className = "tableau";
@@ -1135,6 +1181,120 @@ function rendre() {
   });
   hydrater(zone);
 }
+/* =====================================================================
+   Fiche album : clic sur une pochette du mur → grande pochette, infos, tracklist
+   ===================================================================== */
+let ficheId = null, ficheTl = false;
+const tracksCache = new Map();
+const fmtMs = ms => { const s = Math.round((Number(ms) || 0) / 1000); return s ? Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") : ""; };
+async function pistesDe(c) {
+  if (!c.rid) return [];
+  const id = encodeURIComponent(c.rid);
+  if (c.source === "discogs") {
+    const j = await getJSON("https://api.discogs.com/releases/" + id + (reglages.token ? "?token=" + encodeURIComponent(reglages.token) : ""));
+    return (j.tracklist || []).filter(t => t.title && (!t.type_ || t.type_ === "track")).map(t => ({ n: t.position || "", t: t.title, d: t.duration || "" }));
+  }
+  if (c.source === "musicbrainz") {
+    const j = await getJSON("https://musicbrainz.org/ws/2/release/" + id + "?inc=recordings&fmt=json");
+    const out = []; (j.media || []).forEach(m => (m.tracks || []).forEach(t => out.push({ n: String(t.number || t.position || ""), t: t.title, d: fmtMs(t.length) }))); return out;
+  }
+  if (c.source === "deezer") {
+    const j = await jsonp("https://api.deezer.com/album/" + id + "?output=jsonp");
+    return ((j.tracks || {}).data || []).map((t, i) => ({ n: String(i + 1), t: t.title, d: fmtMs((t.duration || 0) * 1000) }));
+  }
+  if (c.source === "itunes") {
+    const j = await jsonp("https://itunes.apple.com/lookup?entity=song&country=" + encodeURIComponent(reglages.pays || "fr") + "&id=" + id);
+    return (j.results || []).filter(r => r.wrapperType === "track").sort((x, y) => (x.discNumber - y.discNumber) || (x.trackNumber - y.trackNumber))
+      .map(r => ({ n: String(r.trackNumber || ""), t: r.trackName, d: fmtMs(r.trackTimeMillis) }));
+  }
+  return [];
+}
+async function trouverTracklist(v) {
+  const k = cle(v);
+  if (tracksCache.has(k)) return tracksCache.get(k);
+  const sto = await kvGet("kv", "tracks:" + k);
+  if (sto && Array.isArray(sto.pistes) && sto.pistes.length) { tracksCache.set(k, sto); return sto; }
+  const { candidats, etat } = await chercherTout(v.artiste, v.titre, 0.5);
+  if (!candidats.length && Object.values(etat).length && Object.values(etat).every(x => !x.ok)) throw new Error("aucune source ne répond (connexion ?)");
+  const bons = candidats.filter(c => sim(c.titre, v.titre) >= 0.6 && sim(c.artiste, v.artiste) >= 0.5).slice(0, 4);
+  for (const c of bons) {
+    try { const p = await pistesDe(c); if (p.length) { const r = { pistes: p, source: SOURCES[c.source].nom }; tracksCache.set(k, r); kvSet("kv", "tracks:" + k, r); return r; } }
+    catch (e) { /* on essaie la suggestion suivante */ }
+  }
+  return { pistes: [], source: "" };
+}
+function remplirTracklist(zone, r, v) {
+  zone.textContent = "";
+  if (!r.pistes.length) {
+    zone.appendChild(document.createTextNode("Aucune tracklist trouvée. "));
+    const l = liensExternes(v.artiste, v.titre)[0], a = document.createElement("a");
+    a.href = l[1]; a.target = "_blank"; a.rel = "noopener"; a.textContent = "Chercher sur " + l[0]; zone.appendChild(a); return;
+  }
+  r.pistes.forEach(p => {
+    const li = document.createElement("div"); li.className = "tl-ligne";
+    [["tl-n", p.n], ["tl-t", p.t], ["tl-d", p.d]].forEach(([c, t]) => { const x = document.createElement("span"); x.className = c; x.textContent = t; li.appendChild(x); });
+    zone.appendChild(li);
+  });
+  const src = document.createElement("div"); src.className = "tl-src"; src.textContent = "Source : " + r.source; zone.appendChild(src);
+}
+function construireFiche(v) {
+  const f = document.createElement("div"); f.className = "fiche";
+  const im = v.pochette ? imgRef(v.pochette, "fiche-img", "Pochette de " + v.titre + " — " + v.artiste, "sans-pochette fiche-img") : placeholder("sans-pochette fiche-img");
+  im.title = "Toucher pour fermer";
+  const inf = document.createElement("div"); inf.className = "fiche-infos";
+  const a = document.createElement("p"); a.className = "fiche-artiste"; a.textContent = v.artiste;
+  const t = document.createElement("div"); t.className = "fiche-titre"; t.textContent = v.titre;
+  inf.append(a, t);
+  if (v.annee) { const y = document.createElement("p"); y.className = "fiche-annee"; y.textContent = v.annee; inf.appendChild(y); }
+  const d = document.createElement("details"); d.className = "tracklist";
+  const sm = document.createElement("summary"); sm.textContent = "Tracklist";
+  const corps = document.createElement("div"); corps.className = "tl-corps";
+  d.append(sm, corps);
+  const charger = async () => {
+    if (d.dataset.ok) return; d.dataset.ok = "1"; corps.textContent = "⏳ Recherche de la tracklist…";
+    try { remplirTracklist(corps, await trouverTracklist(v), v); }
+    catch (e) { d.dataset.ok = ""; corps.textContent = "Tracklist indisponible : " + (e.message || e); }
+  };
+  d._charger = charger;
+  d.addEventListener("toggle", () => { ficheTl = d.open; if (d.open) charger(); });
+  f.append(im, inf, d);
+  f.addEventListener("click", e => { if (e.target.closest(".fiche-img")) basculerFiche(v); });
+  return f;
+}
+function fermerFiche() {
+  document.querySelectorAll(".fiche").forEach(f => f.remove());
+  document.querySelectorAll(".mur-item.sel").forEach(x => x.classList.remove("sel"));
+  ficheId = null; ficheTl = false;
+}
+function ouvrirFiche(v, defiler) {
+  document.querySelectorAll(".fiche").forEach(f => f.remove());
+  document.querySelectorAll(".mur-item.sel").forEach(x => x.classList.remove("sel"));
+  const item = [...document.querySelectorAll(".mur-item")].find(x => x.dataset.id === v.id);
+  if (!item) { ficheId = null; ficheTl = false; return; }
+  ficheId = v.id; item.classList.add("sel");
+  const mur = item.parentElement, items = [...mur.querySelectorAll(":scope > .mur-item")];
+  const cols = Math.max(1, getComputedStyle(mur).gridTemplateColumns.split(" ").filter(Boolean).length);
+  const i = items.indexOf(item), fin = items[Math.min(items.length - 1, (Math.floor(i / cols) + 1) * cols - 1)];
+  const f = construireFiche(v); fin.after(f); hydrater(f);
+  if (ficheTl) { const dd = f.querySelector("details.tracklist"); dd.open = true; dd._charger(); }
+  if (defiler) f.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+function basculerFiche(v) {
+  if (ficheId === v.id) { fermerFiche(); if (editId === v.id) reinitForm(); return; }
+  ficheTl = false; remplirFormulaire(v); ouvrirFiche(v, true);
+}
+function reinsererFiche() {
+  if (!ficheId) return;
+  const v = vinyles.find(x => x.id === ficheId);
+  if (!v || $("vue").value !== "mur") { ficheId = null; ficheTl = false; return; }
+  ouvrirFiche(v, false);
+}
+function majBtnFiltres() {
+  const b = $("btn-filtres"), ouvert = $("filtres").classList.contains("ouvert"), actif = !!norm($("recherche").value).trim();
+  b.textContent = "🔍 Options " + (actif ? "• " : "") + (ouvert ? "▴" : "▾"); b.setAttribute("aria-expanded", ouvert);
+}
+function rendre() { rendreBase(); reinsererFiche(); majBtnFiltres(); }
+
 function supprimer(id) {
   const v = vinyles.find(x => x.id === id); if (!v) return;
   if (!confirm("Supprimer « " + v.titre + " » de " + v.artiste + " ?\nCette action est définitive.")) return;
@@ -1837,6 +1997,9 @@ $("btn-sauver").onclick = boutonSauver;
 $("btn-reglages").onclick = ouvrirReglages;
 $("btn-completer").onclick = completerCollection;
 $("btn-export").onclick = telecharger;
+$("btn-completer-m").onclick = completerCollection;
+$("btn-export-m").onclick = telecharger;
+$("btn-filtres").onclick = () => { $("filtres").classList.toggle("ouvert"); majBtnFiltres(); };
 $("input-import").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; if (f) importerFichier(f); });
 $("input-fichier").addEventListener("change", async e => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
@@ -2007,7 +2170,7 @@ async function rapatrierDrive() {
   if (n) { changed(); rendre(); }
   return n;
 }
-const VERSION_PAGE = "2026-11-18-e";
+const VERSION_PAGE = "2026-11-26-f";
 async function diagPochettes() {
   const L = []; const add = t => L.push(t);
   add("Version de la page : " + VERSION_PAGE);
